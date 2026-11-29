@@ -149,6 +149,15 @@ class PlaneAdapter:
                     record.location = updates["location"]
                 if "due_date" in updates and updates["due_date"] is not None:
                     record.due_date = updates["due_date"]
+                for ext_field in (
+                    "requested_due_date",
+                    "extension_reason",
+                    "extension_status",
+                    "extension_requested_by",
+                    "extension_requested_at",
+                ):
+                    if ext_field in updates:
+                        setattr(record, ext_field, updates[ext_field])
                 if "is_deleted" in updates and updates["is_deleted"] is not None:
                     record.is_deleted = updates["is_deleted"]
                     if updates["is_deleted"]:

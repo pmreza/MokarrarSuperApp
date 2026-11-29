@@ -23,61 +23,48 @@ def init_db(session: Session) -> None:
     import app.modules.sales.models  # noqa: F401
 
     SQLModel.metadata.create_all(engine)
-    
-    # Auto-migrate columns if missing
-    try:
-        session.exec(text("ALTER TABLE \"user\" ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'staff'"))
-        session.commit()
-    except Exception:
-        session.rollback()
 
-    try:
-        session.exec(text("ALTER TABLE \"user\" ADD COLUMN IF NOT EXISTS permissions VARCHAR(2000) DEFAULT '[]'"))
-        session.commit()
-    except Exception:
-        session.rollback()
+    # Cross-DB (SQLite + PostgreSQL) safe column auto-migration
+    from sqlalchemy import inspect as sa_inspect
+    inspector = sa_inspect(engine)
 
-    try:
-        session.exec(text("ALTER TABLE \"user\" ADD COLUMN IF NOT EXISTS location VARCHAR(100) DEFAULT 'central_office'"))
-        session.commit()
-    except Exception:
-        session.rollback()
+    user_cols = {c["name"] for c in inspector.get_columns("user")} if inspector.has_table("user") else set()
+    user_migrations = [
+        ("role", "ALTER TABLE \"user\" ADD COLUMN role VARCHAR(50) DEFAULT 'staff'"),
+        ("permissions", "ALTER TABLE \"user\" ADD COLUMN permissions VARCHAR(2000) DEFAULT '[]'"),
+        ("location", "ALTER TABLE \"user\" ADD COLUMN location VARCHAR(100) DEFAULT 'central_office'"),
+        ("phone_number", "ALTER TABLE \"user\" ADD COLUMN phone_number VARCHAR(50)"),
+        ("bale_chat_id", "ALTER TABLE \"user\" ADD COLUMN bale_chat_id VARCHAR(50)"),
+        ("avatar_id", "ALTER TABLE \"user\" ADD COLUMN avatar_id VARCHAR(50)"),
+    ]
+    for col_name, stmt in user_migrations:
+        if col_name not in user_cols:
+            try:
+                session.exec(text(stmt))
+                session.commit()
+            except Exception:
+                session.rollback()
 
-    try:
-        session.exec(text("ALTER TABLE \"user\" ADD COLUMN IF NOT EXISTS phone_number VARCHAR(50)"))
-        session.commit()
-    except Exception:
-        session.rollback()
-
-    try:
-        session.exec(text("ALTER TABLE \"user\" ADD COLUMN IF NOT EXISTS bale_chat_id VARCHAR(50)"))
-        session.commit()
-    except Exception:
-        session.rollback()
-
-    try:
-        session.exec(text("ALTER TABLE \"user\" ADD COLUMN IF NOT EXISTS avatar_id VARCHAR(50)"))
-        session.commit()
-    except Exception:
-        session.rollback()
-
-    for stmt in [
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS location VARCHAR(100) DEFAULT 'central_office'",
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS follower_name VARCHAR(255) DEFAULT ''",
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS follower_id VARCHAR(100) DEFAULT ''",
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE",
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS deleted_at VARCHAR(100) DEFAULT ''",
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS requested_due_date VARCHAR(50)",
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS extension_reason VARCHAR(1000)",
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS extension_status VARCHAR(50)",
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS extension_requested_by VARCHAR(255)",
-        "ALTER TABLE task_records ADD COLUMN IF NOT EXISTS extension_requested_at VARCHAR(100)",
-    ]:
-        try:
-            session.exec(text(stmt))
-            session.commit()
-        except Exception:
-            session.rollback()
+    task_cols = {c["name"] for c in inspector.get_columns("task_records")} if inspector.has_table("task_records") else set()
+    task_migrations = [
+        ("location", "ALTER TABLE task_records ADD COLUMN location VARCHAR(100) DEFAULT 'central_office'"),
+        ("follower_name", "ALTER TABLE task_records ADD COLUMN follower_name VARCHAR(255) DEFAULT ''"),
+        ("follower_id", "ALTER TABLE task_records ADD COLUMN follower_id VARCHAR(100) DEFAULT ''"),
+        ("is_deleted", "ALTER TABLE task_records ADD COLUMN is_deleted BOOLEAN DEFAULT FALSE"),
+        ("deleted_at", "ALTER TABLE task_records ADD COLUMN deleted_at VARCHAR(100) DEFAULT ''"),
+        ("requested_due_date", "ALTER TABLE task_records ADD COLUMN requested_due_date VARCHAR(50)"),
+        ("extension_reason", "ALTER TABLE task_records ADD COLUMN extension_reason VARCHAR(1000)"),
+        ("extension_status", "ALTER TABLE task_records ADD COLUMN extension_status VARCHAR(50)"),
+        ("extension_requested_by", "ALTER TABLE task_records ADD COLUMN extension_requested_by VARCHAR(255)"),
+        ("extension_requested_at", "ALTER TABLE task_records ADD COLUMN extension_requested_at VARCHAR(100)"),
+    ]
+    for col_name, stmt in task_migrations:
+        if col_name not in task_cols:
+            try:
+                session.exec(text(stmt))
+                session.commit()
+            except Exception:
+                session.rollback()
 
     # Pre-seed initial Super Admin ONLY if not exists.
     # No automated demo users or mock accounts are ever re-created (production mode).

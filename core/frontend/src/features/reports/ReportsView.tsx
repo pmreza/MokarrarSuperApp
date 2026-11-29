@@ -209,10 +209,10 @@ export const ReportsView: React.FC = () => {
             </div>
 
             {/* Document Body (Printable Paper Look) */}
-            <div className="p-8 overflow-y-auto bg-zinc-100 flex justify-center">
-              <div className="w-full max-w-2xl bg-white p-10 rounded-2xl shadow-md border border-zinc-200 text-zinc-900 space-y-6">
+            <div className="p-3 sm:p-8 overflow-y-auto bg-zinc-100 flex justify-center">
+              <div className="w-full max-w-2xl bg-white p-4 sm:p-10 rounded-2xl shadow-md border border-zinc-200 text-zinc-900 space-y-6">
                 {/* Official Letterhead */}
-                <div className="flex items-center justify-between border-b-2 border-orange-500 pb-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-orange-500 pb-5">
                   <MokarrarLogo variant="dark" size="lg" />
                   <div className="text-left text-xs font-mono space-y-1">
                     <div>شماره سند: <span className="font-bold">MOK-1405-PR-8812</span></div>
@@ -227,27 +227,29 @@ export const ReportsView: React.FC = () => {
                 </div>
 
                 {/* Items Table */}
-                <table className="w-full text-right text-xs border border-zinc-200">
-                  <thead className="bg-zinc-100 text-zinc-700">
-                    <tr>
-                      <th className="p-2 border border-zinc-200">ردیف</th>
-                      <th className="p-2 border border-zinc-200">شرح قطعه / کالا</th>
-                      <th className="p-2 border border-zinc-200">تعداد / مقدار</th>
-                      <th className="p-2 border border-zinc-200">دپارتمان متقاضی</th>
-                      <th className="p-2 border border-zinc-200">وضعیت انبار</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-200 font-mono text-[11px]">
-                    <tr>
-                      <td colSpan={5} className="p-6 text-center text-zinc-400 font-sans">
-                        موردی برای نمایش وجود ندارد. با ثبت درخواست‌های واقعی در سامانه، اقلام در این بخش درج می‌گردند.
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-right text-xs border border-zinc-200 min-w-[460px]">
+                    <thead className="bg-zinc-100 text-zinc-700">
+                      <tr>
+                        <th className="p-2 border border-zinc-200">ردیف</th>
+                        <th className="p-2 border border-zinc-200">شرح قطعه / کالا</th>
+                        <th className="p-2 border border-zinc-200">تعداد / مقدار</th>
+                        <th className="p-2 border border-zinc-200">دپارتمان متقاضی</th>
+                        <th className="p-2 border border-zinc-200">وضعیت انبار</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200 font-mono text-[11px]">
+                      <tr>
+                        <td colSpan={5} className="p-6 text-center text-zinc-400 font-sans">
+                          موردی برای نمایش وجود ندارد. با ثبت درخواست‌های واقعی در سامانه، اقلام در این بخش درج می‌گردند.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
 
                 {/* Signatures Area */}
-                <div className="pt-8 grid grid-cols-3 gap-4 text-center text-xs">
+                <div className="pt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 text-center text-xs">
                   <div className="p-3 border border-dashed border-zinc-300 rounded-xl">
                     <span className="font-bold text-zinc-700">مدیر فنی و مهندسی</span>
                     <div className="h-12 flex items-center justify-center text-zinc-400 text-[10px]">امضا و تایید شده</div>

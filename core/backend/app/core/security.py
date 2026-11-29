@@ -17,6 +17,8 @@ class UserRole(str, Enum):
     MANAGING_DIRECTOR = "managing_director"
     RD_ENVIRONMENT = "rd_environment"
     IT_SUPERVISOR = "it_supervisor"
+    SALES_MANAGER = "sales_manager"
+    SALES_EXPERT = "sales_expert"
     # Factory Roles (Mahshahr / Qazvin)
     PRODUCTION_MANAGER = "production_manager"
     QC_SUPERVISOR = "qc_supervisor"
@@ -40,6 +42,8 @@ ROLE_TITLES: dict[str, str] = {
     UserRole.MANAGING_DIRECTOR.value: "مدیریت عامل",
     UserRole.RD_ENVIRONMENT.value: "محیط زیست / تحقیق و توسعه",
     UserRole.IT_SUPERVISOR.value: "سرپرست آی‌تی",
+    UserRole.SALES_MANAGER.value: "مدیر فروش",
+    UserRole.SALES_EXPERT.value: "کارشناس فروش",
     # Factory / Plants
     UserRole.PRODUCTION_MANAGER.value: "مدیر خط تولید",
     UserRole.QC_SUPERVISOR.value: "سرپرست کنترل کیفیت",
@@ -62,6 +66,8 @@ LOCATION_ROLES: dict[str, list[dict[str, str]]] = {
         {"role": UserRole.MANAGING_DIRECTOR.value, "title": "مدیریت عامل"},
         {"role": UserRole.RD_ENVIRONMENT.value, "title": "محیط زیست / تحقیق و توسعه"},
         {"role": UserRole.IT_SUPERVISOR.value, "title": "سرپرست آی‌تی"},
+        {"role": UserRole.SALES_MANAGER.value, "title": "مدیر فروش"},
+        {"role": UserRole.SALES_EXPERT.value, "title": "کارشناس فروش"},
         {"role": UserRole.ADMIN.value, "title": "مدیر ارشد سامانه (برنامه‌نویس)"},
     ],
     "mahshahr_plant": [
@@ -84,6 +90,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
     UserRole.ADMIN.value: [
         "dashboard:view",
         "tasks:view", "tasks:create", "tasks:update", "tasks:edit_settings", "tasks:delete",
+        "sales:view", "sales:manage",
         "procurement:view", "procurement:create", "procurement:approve", "procurement:pay",
         "inventory:view", "inventory:stock_in", "inventory:stock_out",
         "reports:view", "reports:export", "users:manage"
@@ -107,6 +114,16 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
     UserRole.IT_SUPERVISOR.value: [
         "tasks:view", "tasks:create", "tasks:update", "tasks:delete",
         "reports:view", "users:manage"
+    ],
+    UserRole.SALES_MANAGER.value: [
+        "dashboard:view",
+        "tasks:view", "tasks:create", "tasks:update", "tasks:edit_settings",
+        "sales:view", "sales:manage",
+        "reports:view", "reports:export"
+    ],
+    UserRole.SALES_EXPERT.value: [
+        "tasks:view", "tasks:create", "tasks:update",
+        "sales:view", "sales:manage"
     ],
     UserRole.PRODUCTION_MANAGER.value: [
         "dashboard:view",
@@ -186,6 +203,8 @@ ROLE_HIERARCHY = {
         UserRole.ADMIN_STAFF, UserRole.WORKER, UserRole.STAFF,
     ],
     UserRole.IT_SUPERVISOR: [UserRole.IT_SUPERVISOR, UserRole.ADMIN_STAFF, UserRole.STAFF],
+    UserRole.SALES_MANAGER: [UserRole.SALES_MANAGER, UserRole.SALES_EXPERT, UserRole.STAFF],
+    UserRole.SALES_EXPERT: [UserRole.SALES_EXPERT, UserRole.STAFF],
     UserRole.RD_ENVIRONMENT: [UserRole.RD_ENVIRONMENT, UserRole.STAFF],
     UserRole.QC_SUPERVISOR: [UserRole.QC_SUPERVISOR, UserRole.WORKER, UserRole.STAFF],
     UserRole.MAINTENANCE_SUPERVISOR: [

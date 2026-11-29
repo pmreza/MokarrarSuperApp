@@ -56,15 +56,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
       >
         {/* Dynamic Title & Breadcrumbs */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Mobile hamburger menu toggle */}
-          <button
-            onClick={onOpenMobileMenu}
-            className="p-2 -mr-1 rounded-xl text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 lg:hidden cursor-pointer"
-            title="باز کردن منو"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-
           <div>
             <div className="flex items-center gap-1.5 text-xs text-zinc-400">
               <span className="font-bold text-zinc-900">مکرر</span>
@@ -140,6 +131,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
             >
               <RoleAvatar
                 role={(user as any)?.role || (user?.is_superuser ? "admin" : "worker")}
+                avatarId={(user as any)?.avatar_id}
                 name={user?.full_name || user?.email || "کاربر مکرر"}
                 size="md"
               />

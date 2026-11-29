@@ -1,26 +1,42 @@
 import React, { useState } from "react"
 import { Outlet, Link, useLocation } from "@tanstack/react-router"
 import {
-  LayoutDashboard,
   Kanban,
   ShoppingCart,
   Warehouse,
   Menu,
+  Users2,
 } from "lucide-react"
 import { Sidebar } from "./Sidebar"
 import { Header } from "./Header"
-import { Toaster } from "sonner"
+import useAuth from "@/hooks/useAuth"
 
 export const AppShell: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const location = useLocation()
+  const { user } = useAuth()
 
-  const mobileNavTabs = [
-    { id: "dashboard", title: "داشبورد", path: "/", icon: LayoutDashboard },
-    { id: "tasks", title: "تسک‌ها", path: "/tasks", icon: Kanban },
-    { id: "procurement", title: "تدارکات", path: "/procurement", icon: ShoppingCart },
-    { id: "inventory", title: "انبار", path: "/inventory", icon: Warehouse },
+  const userPerms: string[] = (() => {
+    try {
+      const raw = (user as any)?.permissions
+      if (Array.isArray(raw)) return raw
+      if (typeof raw === "string") return JSON.parse(raw)
+    } catch {}
+    return []
+  })()
+  const role = (user as any)?.role || "staff"
+  const isAdmin = Boolean(user?.is_superuser || role === "admin")
+
+  const allMobileTabs = [
+    { id: "tasks", title: "تسک‌ها", path: "/tasks", icon: Kanban, perm: "tasks:view" },
+    { id: "sales", title: "فروش", path: "/sales", icon: Users2, perm: "sales:view" },
+    { id: "procurement", title: "تدارکات", path: "/procurement", icon: ShoppingCart, perm: "procurement:view" },
+    { id: "inventory", title: "انبار", path: "/inventory", icon: Warehouse, perm: "inventory:view" },
   ]
+
+  const mobileNavTabs = allMobileTabs.filter(
+    (t) => isAdmin || userPerms.includes(t.perm) || t.id === "tasks"
+  )
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-slate-50 text-slate-900 font-sans" dir="rtl">
@@ -86,12 +102,10 @@ export const AppShell: React.FC = () => {
             <div className="p-1 rounded-xl">
               <Menu className="w-5 h-5" />
             </div>
-            <span className="text-[10px] leading-tight">سایر منو</span>
+            <span className="text-[10px] leading-tight">بیشتر</span>
           </button>
         </nav>
       </div>
-
-      <Toaster position="bottom-left" richColors closeButton />
     </div>
   )
 }

@@ -75,6 +75,8 @@ def get_roles_metadata(current_user: CurrentUser) -> dict[str, Any]:
         {"id": "tasks:update", "name": "ویرایش و تغییر وضعیت تسک", "category": "مدیریت تسک‌ها"},
         {"id": "tasks:edit_settings", "name": "ویرایش تنظیمات و مهلت تحویل (ددلاین) تسک‌ها", "category": "مدیریت تسک‌ها"},
         {"id": "tasks:delete", "name": "حذف تسک", "category": "مدیریت تسک‌ها"},
+        {"id": "sales:view", "name": "مشاهده بخش فروش و مشتریان (CRM)", "category": "فروش و مشتریان"},
+        {"id": "sales:manage", "name": "مدیریت مشتریان، سرنخ‌ها و معاملات فروش", "category": "فروش و مشتریان"},
         {"id": "procurement:view", "name": "مشاهده درخواست‌های خرید", "category": "تدارکات و خرید"},
         {"id": "procurement:create", "name": "ثبت درخواست خرید (PR)", "category": "تدارکات و خرید"},
         {"id": "procurement:approve", "name": "تأیید درخواست خرید (مدیریت)", "category": "تدارکات و خرید"},

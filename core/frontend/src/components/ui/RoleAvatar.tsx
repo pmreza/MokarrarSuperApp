@@ -12,8 +12,22 @@ import {
   UserCheck,
 } from "lucide-react"
 
+export const AVATAR_OPTIONS: Array<{ id: string; label: string }> = [
+  { id: "admin", label: "برنامه‌نویس / مدیر سیستم" },
+  { id: "managing_director", label: "مدیریت عامل" },
+  { id: "office_manager", label: "مدیر دفتر" },
+  { id: "production_manager", label: "مدیر خط تولید" },
+  { id: "it_supervisor", label: "سرپرست آی‌تی" },
+  { id: "rd_environment", label: "تحقیق و توسعه" },
+  { id: "qc_supervisor", label: "کنترل کیفیت" },
+  { id: "maintenance_supervisor", label: "تعمیر و نگهداری" },
+  { id: "admin_staff", label: "کارمند اداری" },
+  { id: "worker", label: "کارگر / اپراتور" },
+]
+
 interface RoleAvatarProps {
   role?: string
+  avatarId?: string | null
   name?: string
   size?: "sm" | "md" | "lg"
   className?: string
@@ -134,11 +148,13 @@ const ROLE_AVATAR_MAP: Record<
 
 export const RoleAvatar: React.FC<RoleAvatarProps> = ({
   role = "worker",
+  avatarId = null,
   name = "کاربر",
   size = "md",
   className = "",
 }) => {
   const cfg = ROLE_AVATAR_MAP[role] || ROLE_AVATAR_MAP.worker
+  const avatarFile = avatarId && ROLE_AVATAR_MAP[avatarId] ? ROLE_AVATAR_MAP[avatarId].file : cfg.file
   const { Icon } = cfg
 
   const sizeClasses = {
@@ -162,7 +178,7 @@ export const RoleAvatar: React.FC<RoleAvatarProps> = ({
   return (
     <div className={`relative inline-flex shrink-0 ${className}`}>
       <img
-        src={`/assets/avatars/${cfg.file}.svg`}
+        src={`/assets/avatars/${avatarFile}.svg`}
         alt={name}
         className={`${sizeClasses} rounded-full object-cover ring-2 ${cfg.ring} shadow-xs bg-zinc-900`}
       />

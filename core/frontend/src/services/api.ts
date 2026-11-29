@@ -202,6 +202,46 @@ export const api = {
     },
   },
 
+  // Sales & CRM (Active Module)
+  sales: {
+    listCustomers: async (params?: { search?: string; status?: string }) => {
+      const res = await apiClient.get("/sales/customers", { params })
+      return res.data
+    },
+    createCustomer: async (data: Record<string, any>) => {
+      const res = await apiClient.post("/sales/customers", data)
+      return res.data
+    },
+    updateCustomer: async (id: string, updates: Record<string, any>) => {
+      const res = await apiClient.patch(`/sales/customers/${id}`, updates)
+      return res.data
+    },
+    deleteCustomer: async (id: string) => {
+      const res = await apiClient.delete(`/sales/customers/${id}`)
+      return res.data
+    },
+    listDeals: async (stage?: string) => {
+      const res = await apiClient.get("/sales/deals", { params: stage ? { stage } : undefined })
+      return res.data
+    },
+    createDeal: async (data: Record<string, any>) => {
+      const res = await apiClient.post("/sales/deals", data)
+      return res.data
+    },
+    updateDeal: async (id: string, updates: Record<string, any>) => {
+      const res = await apiClient.patch(`/sales/deals/${id}`, updates)
+      return res.data
+    },
+    deleteDeal: async (id: string) => {
+      const res = await apiClient.delete(`/sales/deals/${id}`)
+      return res.data
+    },
+    getKpis: async () => {
+      const res = await apiClient.get("/sales/stats/kpi")
+      return res.data
+    },
+  },
+
   // Dashboard Executive KPIs
   dashboard: {
     getKpis: async () => {
@@ -228,6 +268,7 @@ export const api = {
       password: string
       role?: string
       location?: string
+      avatar_id?: string | null
       permissions?: string
       is_active?: boolean
       is_superuser?: boolean

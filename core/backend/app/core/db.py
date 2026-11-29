@@ -20,6 +20,7 @@ def init_db(session: Session) -> None:
     import app.modules.procurement.models  # noqa: F401
     import app.modules.webhooks.models  # noqa: F401
     import app.modules.tasks.models  # noqa: F401
+    import app.modules.sales.models  # noqa: F401
 
     SQLModel.metadata.create_all(engine)
     
@@ -50,6 +51,12 @@ def init_db(session: Session) -> None:
 
     try:
         session.exec(text("ALTER TABLE \"user\" ADD COLUMN IF NOT EXISTS bale_chat_id VARCHAR(50)"))
+        session.commit()
+    except Exception:
+        session.rollback()
+
+    try:
+        session.exec(text("ALTER TABLE \"user\" ADD COLUMN IF NOT EXISTS avatar_id VARCHAR(50)"))
         session.commit()
     except Exception:
         session.rollback()

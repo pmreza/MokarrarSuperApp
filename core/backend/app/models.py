@@ -21,6 +21,7 @@ class UserBase(SQLModel):
     phone_number: str | None = Field(default=None, index=True, max_length=50)  # For Bale bot login
     bale_chat_id: str | None = Field(default=None, index=True, max_length=50)  # Linked Bale Chat ID
     location: str = Field(default="central_office", max_length=100)  # central_office, mahshahr_plant, qazvin_plant
+    avatar_id: str | None = Field(default=None, max_length=50)  # Optional admin-assigned avatar override
     permissions: str = Field(default="[]", max_length=2000)  # JSON-encoded array of permissions
 
 
@@ -45,6 +46,7 @@ class UserUpdate(SQLModel):
     phone_number: str | None = Field(default=None, max_length=50)
     bale_chat_id: str | None = Field(default=None, max_length=50)
     location: str | None = Field(default=None, max_length=100)
+    avatar_id: str | None = Field(default=None, max_length=50)
     permissions: str | None = None
     password: str | None = Field(default=None, min_length=6, max_length=128)
 

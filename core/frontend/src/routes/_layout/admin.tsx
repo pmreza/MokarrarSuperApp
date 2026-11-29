@@ -25,6 +25,8 @@ export const LOCATION_ROLE_OPTIONS: Record<string, { id: string; title: string }
     { id: "managing_director", title: "مدیریت عامل" },
     { id: "rd_environment", title: "محیط زیست / تحقیق و توسعه" },
     { id: "it_supervisor", title: "سرپرست آی‌تی" },
+    { id: "sales_manager", title: "مدیر فروش" },
+    { id: "sales_expert", title: "کارشناس فروش" },
     { id: "admin", title: "مدیر ارشد سامانه (برنامه‌نویس)" },
   ],
   mahshahr_plant: [
@@ -45,7 +47,7 @@ export const LOCATION_ROLE_OPTIONS: Record<string, { id: string; title: string }
 import { api } from "@/services/api"
 import { toast } from "sonner"
 import { Modal } from "@/components/ui/Modal"
-import { RoleAvatar } from "@/components/ui/RoleAvatar"
+import { RoleAvatar, AVATAR_OPTIONS } from "@/components/ui/RoleAvatar"
 import useAuth from "@/hooks/useAuth"
 
 export const Route = createFileRoute("/_layout/admin")({
@@ -95,6 +97,7 @@ export function AdminUserManagement() {
   const [addPassword, setAddPassword] = useState("")
   const [addRole, setAddRole] = useState("staff")
   const [addLocation, setAddLocation] = useState("central_office")
+  const [addAvatarId, setAddAvatarId] = useState<string>("")
   const [addPermissions, setAddPermissions] = useState<string[]>([])
 
   // Edit Form State
@@ -102,6 +105,7 @@ export function AdminUserManagement() {
   const [editPhoneNumber, setEditPhoneNumber] = useState("")
   const [editRole, setEditRole] = useState("staff")
   const [editLocation, setEditLocation] = useState("central_office")
+  const [editAvatarId, setEditAvatarId] = useState<string>("")
   const [editPermissions, setEditPermissions] = useState<string[]>([])
   const [editIsActive, setEditIsActive] = useState(true)
   const [editNewPassword, setEditNewPassword] = useState("")
@@ -186,6 +190,7 @@ export function AdminUserManagement() {
     setEditPhoneNumber(u.phone_number || "")
     setEditRole(u.role || "staff")
     setEditLocation(u.location || "central_office")
+    setEditAvatarId(u.avatar_id || "")
     setEditPermissions(u.permissions_list || [])
     setEditIsActive(u.is_active ?? true)
     setEditNewPassword("")
@@ -209,6 +214,7 @@ export function AdminUserManagement() {
         password: addPassword.trim(),
         role: addRole,
         location: addLocation,
+        avatar_id: addAvatarId || null,
         permissions: JSON.stringify(addPermissions),
         is_active: true,
       })
@@ -220,6 +226,7 @@ export function AdminUserManagement() {
       setAddPassword("")
       setAddRole("staff")
       setAddLocation("central_office")
+      setAddAvatarId("")
       setAddPermissions([])
       loadData()
     } catch (err: any) {
@@ -241,6 +248,7 @@ export function AdminUserManagement() {
         phone_number: editPhoneNumber.trim() || undefined,
         role: editRole,
         location: editLocation,
+        avatar_id: editAvatarId || null,
         permissions: JSON.stringify(editPermissions),
         is_active: editIsActive,
       }
@@ -426,6 +434,7 @@ export function AdminUserManagement() {
                         <div className="flex items-center gap-3">
                           <RoleAvatar
                             role={u.role || (u.is_superuser ? "admin" : "worker")}
+                            avatarId={u.avatar_id}
                             name={u.full_name || u.email}
                             size="md"
                           />
@@ -651,6 +660,45 @@ export function AdminUserManagement() {
             </div>
           </div>
 
+          {/* Avatar Selector (Admin Configurable) */}
+          <div className="pt-2 border-t border-zinc-100">
+            <label className="text-xs font-bold text-zinc-700 block mb-2">
+              آواتار پروفایل کاربر (اختیاری — پیش‌فرض بر اساس نقش)
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAddAvatarId("")}
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
+                  addAvatarId === ""
+                    ? "border-orange-500 bg-orange-50 text-orange-700"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
+                }`}
+              >
+                پیش‌فرض نقش
+              </button>
+              {AVATAR_OPTIONS.map((av) => (
+                <button
+                  key={av.id}
+                  type="button"
+                  onClick={() => setAddAvatarId(av.id)}
+                  title={av.label}
+                  className={`p-1 rounded-full border-2 transition-all cursor-pointer ${
+                    addAvatarId === av.id
+                      ? "border-orange-500 scale-110 shadow-sm"
+                      : "border-transparent opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={`/assets/avatars/${av.id}.svg`}
+                    alt={av.label}
+                    className="w-8 h-8 rounded-full bg-zinc-900"
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Granular Permissions Checkboxes */}
           <div className="pt-2 border-t border-zinc-100">
             <div className="flex items-center justify-between mb-2">
@@ -813,6 +861,84 @@ export function AdminUserManagement() {
                 />
                 <span>حساب کاربری فعال باشد</span>
               </label>
+            </div>
+          </div>
+
+          {/* Avatar Selector (Admin Configurable) */}
+          <div className="pt-2 border-t border-zinc-100">
+            <label className="text-xs font-bold text-zinc-700 block mb-2">
+              آواتار پروفایل کاربر (تغییر توسط ادمین)
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditAvatarId("")}
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
+                  editAvatarId === ""
+                    ? "border-orange-500 bg-orange-50 text-orange-700"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
+                }`}
+              >
+                پیش‌فرض نقش
+              </button>
+              {AVATAR_OPTIONS.map((av) => (
+                <button
+                  key={av.id}
+                  type="button"
+                  onClick={() => setEditAvatarId(av.id)}
+                  title={av.label}
+                  className={`p-1 rounded-full border-2 transition-all cursor-pointer ${
+                    editAvatarId === av.id
+                      ? "border-orange-500 scale-110 shadow-sm"
+                      : "border-transparent opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={`/assets/avatars/${av.id}.svg`}
+                    alt={av.label}
+                    className="w-8 h-8 rounded-full bg-zinc-900"
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Avatar Selector (Admin Configurable) */}
+          <div className="pt-2 border-t border-zinc-100">
+            <label className="text-xs font-bold text-zinc-700 block mb-2">
+              آواتار پروفایل کاربر (اختیاری — پیش‌فرض بر اساس نقش)
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAddAvatarId("")}
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
+                  addAvatarId === ""
+                    ? "border-orange-500 bg-orange-50 text-orange-700"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
+                }`}
+              >
+                پیش‌فرض نقش
+              </button>
+              {AVATAR_OPTIONS.map((av) => (
+                <button
+                  key={av.id}
+                  type="button"
+                  onClick={() => setAddAvatarId(av.id)}
+                  title={av.label}
+                  className={`p-1 rounded-full border-2 transition-all cursor-pointer ${
+                    addAvatarId === av.id
+                      ? "border-orange-500 scale-110 shadow-sm"
+                      : "border-transparent opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={`/assets/avatars/${av.id}.svg`}
+                    alt={av.label}
+                    className="w-8 h-8 rounded-full bg-zinc-900"
+                  />
+                </button>
+              ))}
             </div>
           </div>
 

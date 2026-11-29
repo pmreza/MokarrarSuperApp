@@ -9,6 +9,7 @@ from app.modules.webhooks.routes import router as webhooks_router
 from app.modules.exports.routes import router as exports_router
 from app.modules.dashboard.routes import router as dashboard_router
 from app.modules.bot.routes import router as bot_router
+from app.modules.sales.routes import router as sales_router
 
 api_router = APIRouter()
 api_router.include_router(login.router)
@@ -24,6 +25,7 @@ api_router.include_router(webhooks_router)
 api_router.include_router(exports_router)
 api_router.include_router(dashboard_router)
 api_router.include_router(bot_router)
+api_router.include_router(sales_router)
 
 
 if settings.FASTAPI_ENV == "development":

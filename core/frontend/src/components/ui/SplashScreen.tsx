@@ -4,16 +4,14 @@ import { MokarrarLogo } from "./MokarrarLogo"
 export const SplashScreen: React.FC = () => {
   const [visible, setVisible] = useState(() => {
     if (typeof window === "undefined") return false
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false
-    return !sessionStorage.getItem("mokarrar_splash_shown")
+    return !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
   })
   const [fading, setFading] = useState(false)
 
   useEffect(() => {
     if (!visible) return
-    sessionStorage.setItem("mokarrar_splash_shown", "1")
-    const fadeTimer = setTimeout(() => setFading(true), 1250)
-    const hideTimer = setTimeout(() => setVisible(false), 1650)
+    const fadeTimer = setTimeout(() => setFading(true), 1200)
+    const hideTimer = setTimeout(() => setVisible(false), 1600)
     return () => {
       clearTimeout(fadeTimer)
       clearTimeout(hideTimer)

@@ -97,7 +97,6 @@ export function AdminUserManagement() {
   const [addPassword, setAddPassword] = useState("")
   const [addRole, setAddRole] = useState("staff")
   const [addLocation, setAddLocation] = useState("central_office")
-  const [addAvatarId, setAddAvatarId] = useState<string>("")
   const [addPermissions, setAddPermissions] = useState<string[]>([])
 
   // Edit Form State
@@ -214,7 +213,6 @@ export function AdminUserManagement() {
         password: addPassword.trim(),
         role: addRole,
         location: addLocation,
-        avatar_id: addAvatarId || null,
         permissions: JSON.stringify(addPermissions),
         is_active: true,
       })
@@ -226,7 +224,6 @@ export function AdminUserManagement() {
       setAddPassword("")
       setAddRole("staff")
       setAddLocation("central_office")
-      setAddAvatarId("")
       setAddPermissions([])
       loadData()
     } catch (err: any) {
@@ -660,45 +657,6 @@ export function AdminUserManagement() {
             </div>
           </div>
 
-          {/* Avatar Selector (Admin Configurable) */}
-          <div className="pt-2 border-t border-zinc-100">
-            <label className="text-xs font-bold text-zinc-700 block mb-2">
-              آواتار پروفایل کاربر (اختیاری — پیش‌فرض بر اساس نقش)
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAddAvatarId("")}
-                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
-                  addAvatarId === ""
-                    ? "border-orange-500 bg-orange-50 text-orange-700"
-                    : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
-                }`}
-              >
-                پیش‌فرض نقش
-              </button>
-              {AVATAR_OPTIONS.map((av) => (
-                <button
-                  key={av.id}
-                  type="button"
-                  onClick={() => setAddAvatarId(av.id)}
-                  title={av.label}
-                  className={`p-1 rounded-full border-2 transition-all cursor-pointer ${
-                    addAvatarId === av.id
-                      ? "border-orange-500 scale-110 shadow-sm"
-                      : "border-transparent opacity-75 hover:opacity-100"
-                  }`}
-                >
-                  <img
-                    src={`/assets/avatars/${av.id}.svg`}
-                    alt={av.label}
-                    className="w-8 h-8 rounded-full bg-zinc-900"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Granular Permissions Checkboxes */}
           <div className="pt-2 border-t border-zinc-100">
             <div className="flex items-center justify-between mb-2">
@@ -864,83 +822,46 @@ export function AdminUserManagement() {
             </div>
           </div>
 
-          {/* Avatar Selector (Admin Configurable) */}
-          <div className="pt-2 border-t border-zinc-100">
-            <label className="text-xs font-bold text-zinc-700 block mb-2">
-              آواتار پروفایل کاربر (تغییر توسط ادمین)
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setEditAvatarId("")}
-                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
-                  editAvatarId === ""
-                    ? "border-orange-500 bg-orange-50 text-orange-700"
-                    : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
-                }`}
-              >
-                پیش‌فرض نقش
-              </button>
-              {AVATAR_OPTIONS.map((av) => (
+          {/* Single Avatar Selector (Exclusively Main Admin / Programmer) */}
+          {(currentUser?.is_superuser || (currentUser as any)?.role === "admin") && (
+            <div className="pt-2 border-t border-zinc-100">
+              <label className="text-xs font-bold text-zinc-700 block mb-2">
+                انتخاب آواتار برای این یوزر
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
-                  key={av.id}
                   type="button"
-                  onClick={() => setEditAvatarId(av.id)}
-                  title={av.label}
-                  className={`p-1 rounded-full border-2 transition-all cursor-pointer ${
-                    editAvatarId === av.id
-                      ? "border-orange-500 scale-110 shadow-sm"
-                      : "border-transparent opacity-75 hover:opacity-100"
+                  onClick={() => setEditAvatarId("")}
+                  className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
+                    editAvatarId === ""
+                      ? "border-orange-500 bg-orange-50 text-orange-700"
+                      : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
                   }`}
                 >
-                  <img
-                    src={`/assets/avatars/${av.id}.svg`}
-                    alt={av.label}
-                    className="w-8 h-8 rounded-full bg-zinc-900"
-                  />
+                  پیش‌فرض نقش
                 </button>
-              ))}
+                {AVATAR_OPTIONS.map((av) => (
+                  <button
+                    key={av.id}
+                    type="button"
+                    onClick={() => setEditAvatarId(av.id)}
+                    title={av.label}
+                    className={`p-1 rounded-full border-2 transition-all cursor-pointer ${
+                      editAvatarId === av.id
+                        ? "border-orange-500 scale-110 shadow-sm"
+                        : "border-transparent opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={`/assets/avatars/${av.id}.svg`}
+                      alt={av.label}
+                      className="w-8 h-8 rounded-full bg-zinc-900"
+                    />
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-
-          {/* Avatar Selector (Admin Configurable) */}
-          <div className="pt-2 border-t border-zinc-100">
-            <label className="text-xs font-bold text-zinc-700 block mb-2">
-              آواتار پروفایل کاربر (اختیاری — پیش‌فرض بر اساس نقش)
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAddAvatarId("")}
-                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
-                  addAvatarId === ""
-                    ? "border-orange-500 bg-orange-50 text-orange-700"
-                    : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
-                }`}
-              >
-                پیش‌فرض نقش
-              </button>
-              {AVATAR_OPTIONS.map((av) => (
-                <button
-                  key={av.id}
-                  type="button"
-                  onClick={() => setAddAvatarId(av.id)}
-                  title={av.label}
-                  className={`p-1 rounded-full border-2 transition-all cursor-pointer ${
-                    addAvatarId === av.id
-                      ? "border-orange-500 scale-110 shadow-sm"
-                      : "border-transparent opacity-75 hover:opacity-100"
-                  }`}
-                >
-                  <img
-                    src={`/assets/avatars/${av.id}.svg`}
-                    alt={av.label}
-                    className="w-8 h-8 rounded-full bg-zinc-900"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
 
           {/* Granular Permissions Checkboxes */}
           <div className="pt-2 border-t border-zinc-100">

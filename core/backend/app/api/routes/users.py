@@ -237,10 +237,16 @@ def read_user_by_id(
 def update_user(
     *,
     session: SessionDep,
+    current_user: CurrentUser,
     user_id: uuid.UUID,
     user_in: UserUpdate,
 ) -> Any:
     """Update a user's details, role, permissions, or password."""
+    if user_in.avatar_id is not None and not (current_user.is_superuser or current_user.role == UserRole.ADMIN.value):
+        raise HTTPException(
+            status_code=403,
+            detail="تغییر آواتار کاربران منحصراً در اختیار مدیر ارشد سامانه (برنامه‌نویس) است.",
+        )
     db_user = session.get(User, user_id)
     if not db_user:
         raise HTTPException(

@@ -12,7 +12,19 @@ import { handleError } from "@/utils"
 import useCustomToast from "./useCustomToast"
 
 const isLoggedIn = () => {
-  return localStorage.getItem("access_token") !== null
+  const token = localStorage.getItem("access_token")
+  if (!token) return false
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]))
+    if (payload?.exp && Date.now() >= payload.exp * 1000) {
+      localStorage.removeItem("access_token")
+      return false
+    }
+    return true
+  } catch {
+    localStorage.removeItem("access_token")
+    return false
+  }
 }
 
 const useAuth = () => {
@@ -48,6 +60,7 @@ const useAuth = () => {
   const loginMutation = useMutation({
     mutationFn: login,
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] })
       navigate({ to: "/" })
     },
     onError: handleError.bind(showErrorToast),

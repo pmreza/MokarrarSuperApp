@@ -1,6 +1,7 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
+import jdatetime
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
@@ -34,6 +35,9 @@ class CustomerCreateRequest(BaseModel):
     assigned_to_name: str = ""
     location: str = Field(default="central_office")
     notes: str = ""
+    last_purchase_date: str | None = None
+    reorder_cycle_days: int | None = Field(default=None, ge=1, le=3650)
+    next_reorder_date: str | None = None
 
 
 class CustomerUpdateRequest(BaseModel):
@@ -48,6 +52,9 @@ class CustomerUpdateRequest(BaseModel):
     assigned_to_name: str | None = None
     location: str | None = None
     notes: str | None = None
+    last_purchase_date: str | None = None
+    reorder_cycle_days: int | None = Field(default=None, ge=1, le=3650)
+    next_reorder_date: str | None = None
 
 
 class DealCreateRequest(BaseModel):
@@ -186,10 +193,92 @@ async def list_customers(
         return items
 
 
+def _normalize_digits(s: str) -> str:
+    return (s or "").translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+
+
+def _compute_next_reorder_date(last_purchase_date: str | None, cycle_days: int | None) -> str | None:
+    if not last_purchase_date or not cycle_days or cycle_days <= 0:
+        return None
+    try:
+        clean = _normalize_digits(last_purchase_date).strip().replace("-", "/")
+        parts = [int(p) for p in clean.split("/") if p.isdigit()]
+        if len(parts) == 3:
+            jd = jdatetime.date(parts[0], parts[1], parts[2]) + timedelta(days=int(cycle_days))
+            return f"{jd.year:04d}/{jd.month:02d}/{jd.day:02d}"
+    except Exception:
+        pass
+    return None
+
+
+async def _notify_reorder_alarm(
+    customer_name: str,
+    company: str,
+    last_date: str | None,
+    cycle_days: int | None,
+    next_date: str | None,
+    creator_id: str | None,
+    assigned_to_id: str | None,
+    is_due_now: bool = False,
+):
+    """Send reorder schedule/due alarm via Bale to BOTH the creator/assigned user AND managers."""
+    bale_token = getattr(settings, "BALE_BOT_TOKEN", None)
+    if not bale_token or not next_date:
+        return
+
+    header = "🔔 *آلارم نیاز به خرید مجدد مشتری فرا رسید!*" if is_due_now else "🗓 *زمان‌بندی خرید مجدد مشتری ثبت شد*"
+    msg = (
+        f"{header}\n\n"
+        f"• مشتری: *{company or customer_name}*\n"
+        f"• تاریخ آخرین خرید: `{last_date or '—'}`\n"
+        f"• دوره مصرف: `{cycle_days or '—'} روز`\n"
+        f"• تاریخ خرید مجدد: `{next_date}`\n\n"
+        f"لطفاً جهت پیگیری و ثبت سفارش جدید با مشتری تماس بگیرید."
+    )
+
+    notified_chats: set[str] = set()
+    try:
+        with Session(engine) as session:
+            # 1. Notify creator & assigned sales rep
+            for uid in {creator_id, assigned_to_id}:
+                if not uid:
+                    continue
+                try:
+                    u = session.get(User, uuid.UUID(str(uid)))
+                    if u and u.is_active and u.bale_chat_id and u.bale_chat_id not in notified_chats:
+                        notified_chats.add(u.bale_chat_id)
+                        await send_bale_message(bale_token, u.bale_chat_id, msg)
+                except Exception:
+                    pass
+
+            # 2. Notify Managers / Admins
+            managers = session.exec(
+                select(User).where(
+                    (User.is_active == True) & (
+                        (User.is_superuser == True) |
+                        (User.role.in_(["admin", "ceo", "managing_director", "office_manager", "sales_manager", "manager"]))
+                    )
+                )
+            ).all()
+            for mgr in managers:
+                if mgr.bale_chat_id and mgr.bale_chat_id not in notified_chats:
+                    notified_chats.add(mgr.bale_chat_id)
+                    await send_bale_message(bale_token, mgr.bale_chat_id, msg)
+    except Exception:
+        pass
+
+
 @router.post("/customers", status_code=status.HTTP_201_CREATED)
-async def create_customer(req: CustomerCreateRequest, current_user: CurrentUser) -> dict[str, Any]:
+async def create_customer(
+    req: CustomerCreateRequest,
+    current_user: CurrentUser,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
     _ensure_sales_access(current_user)
     now = datetime.now(UTC).isoformat()
+    next_reorder = req.next_reorder_date or _compute_next_reorder_date(
+        req.last_purchase_date, req.reorder_cycle_days
+    )
     cust = SalesCustomer(
         id=f"cust-{uuid.uuid4().hex[:8]}",
         name=req.name.strip(),
@@ -203,6 +292,12 @@ async def create_customer(req: CustomerCreateRequest, current_user: CurrentUser)
         assigned_to_name=req.assigned_to_name or current_user.full_name or current_user.email,
         location=req.location,
         notes=req.notes.strip(),
+        last_purchase_date=req.last_purchase_date,
+        reorder_cycle_days=req.reorder_cycle_days,
+        next_reorder_date=next_reorder,
+        reorder_reminder_sent=False,
+        created_by_id=str(current_user.id),
+        created_by_name=current_user.full_name or current_user.email,
         created_at=now,
         updated_at=now,
     )
@@ -210,24 +305,107 @@ async def create_customer(req: CustomerCreateRequest, current_user: CurrentUser)
         session.add(cust)
         session.commit()
         session.refresh(cust)
-        return cust.to_dict()
+        data = cust.to_dict()
+
+    if next_reorder:
+        background_tasks.add_task(
+            _notify_reorder_alarm,
+            cust.name,
+            cust.company,
+            cust.last_purchase_date,
+            cust.reorder_cycle_days,
+            next_reorder,
+            cust.created_by_id,
+            cust.assigned_to_id,
+            False,
+        )
+    return data
 
 
 @router.patch("/customers/{customer_id}")
-async def update_customer(customer_id: str, req: CustomerUpdateRequest, current_user: CurrentUser) -> dict[str, Any]:
+async def update_customer(
+    customer_id: str,
+    req: CustomerUpdateRequest,
+    current_user: CurrentUser,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
     _ensure_sales_access(current_user)
     with Session(engine) as session:
         cust = session.get(SalesCustomer, customer_id)
         if not cust:
             raise HTTPException(status_code=404, detail="مشتری مورد نظر یافت نشد.")
+        prev_next = cust.next_reorder_date
         updates = {k: v for k, v in req.model_dump().items() if v is not None}
         for k, v in updates.items():
             setattr(cust, k, v)
+
+        if ("last_purchase_date" in updates or "reorder_cycle_days" in updates) and "next_reorder_date" not in updates:
+            computed = _compute_next_reorder_date(cust.last_purchase_date, cust.reorder_cycle_days)
+            if computed:
+                cust.next_reorder_date = computed
+        if cust.next_reorder_date and cust.next_reorder_date != prev_next:
+            cust.reorder_reminder_sent = False
+
         cust.updated_at = datetime.now(UTC).isoformat()
         session.add(cust)
         session.commit()
         session.refresh(cust)
-        return cust.to_dict()
+        data = cust.to_dict()
+
+    if cust.next_reorder_date and cust.next_reorder_date != prev_next:
+        background_tasks.add_task(
+            _notify_reorder_alarm,
+            cust.name,
+            cust.company,
+            cust.last_purchase_date,
+            cust.reorder_cycle_days,
+            cust.next_reorder_date,
+            cust.created_by_id or str(current_user.id),
+            cust.assigned_to_id,
+            False,
+        )
+    return data
+
+
+@router.post("/reorder-reminders/check")
+async def check_and_send_reorder_reminders(
+    current_user: CurrentUser,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
+    """Scan customers whose next_reorder_date is due today or overdue and send alarms to creator + managers."""
+    _ensure_sales_access(current_user)
+    today_jd = jdatetime.date.today()
+    today_str = f"{today_jd.year:04d}/{today_jd.month:02d}/{today_jd.day:02d}"
+    due_customers: list[dict[str, Any]] = []
+
+    with Session(engine) as session:
+        customers = session.exec(select(SalesCustomer)).all()
+        for c in customers:
+            if not c.next_reorder_date or c.reorder_reminder_sent:
+                continue
+            norm_next = _normalize_digits(c.next_reorder_date).strip().replace("-", "/")
+            if norm_next <= today_str:
+                c.reorder_reminder_sent = True
+                session.add(c)
+                due_customers.append(c.to_dict())
+                background_tasks.add_task(
+                    _notify_reorder_alarm,
+                    c.name,
+                    c.company,
+                    c.last_purchase_date,
+                    c.reorder_cycle_days,
+                    c.next_reorder_date,
+                    c.created_by_id or str(current_user.id),
+                    c.assigned_to_id,
+                    True,
+                )
+        session.commit()
+
+    return {
+        "checked_date": today_str,
+        "alarms_triggered": len(due_customers),
+        "customers": due_customers,
+    }
 
 
 @router.delete("/customers/{customer_id}")

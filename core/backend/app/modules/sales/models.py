@@ -19,6 +19,12 @@ class SalesCustomer(SQLModel, table=True):
     location: str = Field(default="central_office", max_length=100)
     notes: str = Field(default="")
     total_orders_value: float = Field(default=0.0)
+    last_purchase_date: str | None = Field(default=None, max_length=50)
+    reorder_cycle_days: int | None = Field(default=None)
+    next_reorder_date: str | None = Field(default=None, max_length=50)
+    reorder_reminder_sent: bool = Field(default=False)
+    created_by_id: str = Field(default="", max_length=100)
+    created_by_name: str = Field(default="", max_length=255)
     created_at: str = Field(default="")
     updated_at: str = Field(default="")
 
@@ -37,6 +43,12 @@ class SalesCustomer(SQLModel, table=True):
             "location": self.location,
             "notes": self.notes,
             "total_orders_value": self.total_orders_value,
+            "last_purchase_date": self.last_purchase_date,
+            "reorder_cycle_days": self.reorder_cycle_days,
+            "next_reorder_date": self.next_reorder_date,
+            "reorder_reminder_sent": bool(getattr(self, "reorder_reminder_sent", False)),
+            "created_by_id": getattr(self, "created_by_id", "") or "",
+            "created_by_name": getattr(self, "created_by_name", "") or "",
             "created_at": self.created_at or datetime.now(UTC).isoformat(),
             "updated_at": self.updated_at or self.created_at or datetime.now(UTC).isoformat(),
         }

@@ -276,6 +276,10 @@ export const api = {
       const res = await apiClient.delete(`/sales/contracts/${id}`)
       return res.data
     },
+    checkReorderReminders: async () => {
+      const res = await apiClient.post("/sales/reorder-reminders/check")
+      return res.data
+    },
   },
 
   // Dashboard Executive KPIs

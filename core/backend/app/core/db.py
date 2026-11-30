@@ -66,6 +66,23 @@ def init_db(session: Session) -> None:
             except Exception:
                 session.rollback()
 
+    sales_cust_cols = {c["name"] for c in inspector.get_columns("sales_customers")} if inspector.has_table("sales_customers") else set()
+    sales_cust_migrations = [
+        ("last_purchase_date", "ALTER TABLE sales_customers ADD COLUMN last_purchase_date VARCHAR(50)"),
+        ("reorder_cycle_days", "ALTER TABLE sales_customers ADD COLUMN reorder_cycle_days INTEGER"),
+        ("next_reorder_date", "ALTER TABLE sales_customers ADD COLUMN next_reorder_date VARCHAR(50)"),
+        ("reorder_reminder_sent", "ALTER TABLE sales_customers ADD COLUMN reorder_reminder_sent BOOLEAN DEFAULT FALSE"),
+        ("created_by_id", "ALTER TABLE sales_customers ADD COLUMN created_by_id VARCHAR(100) DEFAULT ''"),
+        ("created_by_name", "ALTER TABLE sales_customers ADD COLUMN created_by_name VARCHAR(255) DEFAULT ''"),
+    ]
+    for col_name, stmt in sales_cust_migrations:
+        if col_name not in sales_cust_cols:
+            try:
+                session.exec(text(stmt))
+                session.commit()
+            except Exception:
+                session.rollback()
+
     # Pre-seed initial Super Admin ONLY if not exists.
     # No automated demo users or mock accounts are ever re-created (production mode).
     super_admin = session.exec(

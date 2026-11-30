@@ -68,6 +68,8 @@ export const SalesView: React.FC = () => {
   const [custStatus, setCustStatus] = useState("lead")
   const [custAssigneeId, setCustAssigneeId] = useState("")
   const [custNotes, setCustNotes] = useState("")
+  const [custLastPurchaseDate, setCustLastPurchaseDate] = useState("")
+  const [custReorderCycleDays, setCustReorderCycleDays] = useState<string>("")
 
   // Deal modal state
   const [isDealModalOpen, setIsDealModalOpen] = useState(false)
@@ -189,6 +191,8 @@ export const SalesView: React.FC = () => {
     setCustType("B2B")
     setCustStatus("lead")
     setCustNotes("")
+    setCustLastPurchaseDate("")
+    setCustReorderCycleDays("")
     setIsCustModalOpen(true)
   }
 
@@ -203,6 +207,8 @@ export const SalesView: React.FC = () => {
     setCustStatus(c.status || "lead")
     setCustAssigneeId(c.assigned_to_id || "")
     setCustNotes(c.notes || "")
+    setCustLastPurchaseDate(c.last_purchase_date || "")
+    setCustReorderCycleDays(c.reorder_cycle_days ? String(c.reorder_cycle_days) : "")
     setIsCustModalOpen(true)
   }
 
@@ -224,6 +230,8 @@ export const SalesView: React.FC = () => {
       assigned_to_id: custAssigneeId,
       assigned_to_name: assigned ? assigned.name : "",
       notes: custNotes.trim(),
+      last_purchase_date: custLastPurchaseDate.trim() || undefined,
+      reorder_cycle_days: custReorderCycleDays ? Number(custReorderCycleDays) : undefined,
     }
 
     try {
@@ -361,8 +369,17 @@ export const SalesView: React.FC = () => {
       },
     },
     {
-      header: "کارشناس مسئول",
-      cell: (row) => <span className="text-xs text-zinc-700 font-medium">{row.assigned_to_name || "—"}</span>,
+      header: "کارشناس و یادآور خرید",
+      cell: (row) => (
+        <div className="space-y-0.5">
+          <span className="text-xs text-zinc-700 font-medium block">{row.assigned_to_name || "—"}</span>
+          {row.next_reorder_date && (
+            <span className="inline-block px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-mono font-bold">
+              خرید بعدی: {row.next_reorder_date}
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       header: "مجموع خرید (ریال)",
@@ -459,6 +476,25 @@ export const SalesView: React.FC = () => {
             <FileCheck2 className="w-4 h-4 text-orange-600" />
             <span>مدیریت قراردادها</span>
           </Link>
+
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const res = await api.sales.checkReorderReminders()
+                toast.success(
+                  res.alarms_triggered > 0
+                    ? `${res.alarms_triggered} آلارم خرید مجدد برای مدیر و کارشناس ارسال شد.`
+                    : "در حال حاضر مشتری سررسیدشده‌ای برای خرید مجدد وجود ندارد."
+                )
+              } catch {
+                toast.error("خطا در بررسی آلارم‌های خرید مجدد")
+              }
+            }}
+            className="h-9 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold cursor-pointer"
+          >
+            بررسی آلارم خرید مجدد
+          </button>
 
           {activeTab === "customers" ? (
             <button
@@ -749,6 +785,50 @@ export const SalesView: React.FC = () => {
               onChange={(e) => setCustNotes(e.target.value)}
               className="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-xl"
             />
+          </div>
+
+          {/* Reorder Cycle & Alarm Scheduling */}
+          <div className="p-3.5 rounded-xl border border-orange-200/80 bg-orange-50/40 space-y-3">
+            <div className="text-xs font-bold text-zinc-800">
+              زمان‌بندی خرید مجدد و آلارم خودکار (ارسال به مدیر و کارشناس ثبت‌کننده)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <JalaliDatePicker
+                label="تاریخ آخرین خرید"
+                value={custLastPurchaseDate}
+                onChange={setCustLastPurchaseDate}
+              />
+              <div>
+                <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                  دوره نیاز مجدد (روز)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="3650"
+                  placeholder="مثلاً 30 روز"
+                  value={custReorderCycleDays}
+                  onChange={(e) => setCustReorderCycleDays(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-white border border-zinc-200 rounded-xl font-mono"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {[15, 30, 45, 60, 90].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setCustReorderCycleDays(String(d))}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer ${
+                        custReorderCycleDays === String(d)
+                          ? "bg-orange-500 text-white border-orange-500"
+                          : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100"
+                      }`}
+                    >
+                      {d} روز
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="pt-3 border-t border-zinc-100 flex justify-end gap-2">

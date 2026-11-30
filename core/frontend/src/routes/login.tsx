@@ -74,7 +74,7 @@ function Login() {
       <div className="bg-white/95 backdrop-blur-xl p-8 sm:p-10 rounded-3xl border border-zinc-200/90 shadow-xl shadow-zinc-900/5 transition-all">
         {/* Brand Header: Pure Mokarrar Logo Only */}
         <div className="flex justify-center mb-8">
-          <MokarrarLogo variant="dark" size="lg" showSubtitle={false} />
+          <MokarrarLogo variant="dark" size="lg" showSubtitle={false} animated responsiveOrientation />
         </div>
 
         <Form {...form}>

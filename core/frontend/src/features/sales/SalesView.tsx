@@ -14,7 +14,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Search,
+  Eye,
+  MessageSquare,
+  FileCheck2,
 } from "lucide-react"
+import { Link } from "@tanstack/react-router"
 import { DataTable, type Column } from "@/components/ui/DataTable"
 import { Modal } from "@/components/ui/Modal"
 import { JalaliDatePicker } from "@/components/ui/JalaliDatePicker"
@@ -74,6 +78,78 @@ export const SalesView: React.FC = () => {
   const [dealCloseDate, setDealCloseDate] = useState("۱۴۰۵/۰۴/۱۵")
   const [dealOwnerId, setDealOwnerId] = useState("")
   const [dealNotes, setDealNotes] = useState("")
+
+  // Customer 360 Profile Modal (Contacts + Activity Timeline)
+  const [profileCustomer, setProfileCustomer] = useState<any>(null)
+  const [contacts, setContacts] = useState<any[]>([])
+  const [activities, setActivities] = useState<any[]>([])
+  const [cntName, setCntName] = useState("")
+  const [cntJob, setCntJob] = useState("")
+  const [cntPhone, setCntPhone] = useState("")
+  const [actType, setActType] = useState("call")
+  const [actSummary, setActSummary] = useState("")
+  const [actNextDate, setActNextDate] = useState("")
+
+  const openCustomer360 = async (cust: any) => {
+    setProfileCustomer(cust)
+    try {
+      const [cList, aList] = await Promise.all([
+        api.sales.listContacts(cust.id),
+        api.sales.listActivities(cust.id),
+      ])
+      setContacts(cList || [])
+      setActivities(aList || [])
+    } catch {
+      setContacts([])
+      setActivities([])
+    }
+  }
+
+  const handleAddContact = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!profileCustomer || !cntName.trim()) return
+    try {
+      const created = await api.sales.createContact(profileCustomer.id, {
+        full_name: cntName.trim(),
+        job_title: cntJob.trim(),
+        phone: cntPhone.trim(),
+      })
+      setContacts((prev) => [...prev, created])
+      setCntName("")
+      setCntJob("")
+      setCntPhone("")
+      toast.success("مخاطب جدید به شرکت اضافه شد.")
+    } catch {
+      toast.error("خطا در ثبت مخاطب")
+    }
+  }
+
+  const handleDeleteContact = async (contactId: string) => {
+    try {
+      await api.sales.deleteContact(contactId)
+      setContacts((prev) => prev.filter((c) => c.id !== contactId))
+    } catch {
+      toast.error("خطا در حذف مخاطب")
+    }
+  }
+
+  const handleAddActivity = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!profileCustomer || !actSummary.trim()) return
+    try {
+      const created = await api.sales.createActivity(profileCustomer.id, {
+        activity_type: actType,
+        summary: actSummary.trim(),
+        next_followup_date: actNextDate.trim(),
+      })
+      setActivities((prev) => [created, ...prev])
+      setActSummary("")
+      setActNextDate("")
+      toast.success("گزارش تماس / پیگیری ثبت شد.")
+    } catch {
+      toast.error("خطا در ثبت فعالیت")
+    }
+  }
 
   const loadAll = async () => {
     try {
@@ -301,6 +377,13 @@ export const SalesView: React.FC = () => {
       cell: (row) => (
         <div className="flex items-center justify-center gap-1">
           <button
+            onClick={() => openCustomer360(row)}
+            className="p-2 text-zinc-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
+            title="پروفایل ۳۶۰ درجه (مخاطبین و تماس‌ها)"
+          >
+            <Eye className="w-3.5 h-3.5" />
+          </button>
+          <button
             onClick={() => openEditCustomer(row)}
             className="p-2 text-zinc-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg cursor-pointer"
             title="ویرایش مشتری"
@@ -368,6 +451,14 @@ export const SalesView: React.FC = () => {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-orange-600" : ""}`} />
           </button>
+
+          <Link
+            to="/contracts"
+            className="h-9 px-3 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200 rounded-xl text-xs font-bold flex items-center gap-1.5"
+          >
+            <FileCheck2 className="w-4 h-4 text-orange-600" />
+            <span>مدیریت قراردادها</span>
+          </Link>
 
           {activeTab === "customers" ? (
             <button
@@ -775,6 +866,133 @@ export const SalesView: React.FC = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Customer 360° Profile Modal (Contacts + Activity Timeline) */}
+      <Modal
+        isOpen={Boolean(profileCustomer)}
+        onClose={() => setProfileCustomer(null)}
+        title={profileCustomer ? `پروفایل ۳۶۰ درجه: ${profileCustomer.company || profileCustomer.name}` : ""}
+        maxWidth="xl"
+      >
+        {profileCustomer && (
+          <div className="space-y-5 text-right" dir="rtl">
+            {/* Multi-Contact Section */}
+            <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/70 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
+                  <Users2 className="w-4 h-4 text-blue-600" />
+                  مخاطبین و رابطین شرکت ({contacts.length})
+                </span>
+              </div>
+              <div className="space-y-2 max-h-36 overflow-y-auto">
+                {contacts.map((cnt) => (
+                  <div key={cnt.id} className="flex items-center justify-between p-2.5 bg-white rounded-lg border border-zinc-200 text-xs">
+                    <div>
+                      <span className="font-bold text-zinc-900">{cnt.full_name}</span>
+                      {cnt.job_title && <span className="text-zinc-500 mr-2">({cnt.job_title})</span>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-zinc-600" dir="ltr">{cnt.phone}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteContact(cnt.id)}
+                        className="text-zinc-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {contacts.length === 0 && (
+                  <p className="text-[11px] text-zinc-400">هنوز مخاطب جداگانه‌ای برای این شرکت ثبت نشده است.</p>
+                )}
+              </div>
+              <form onSubmit={handleAddContact} className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-zinc-200/70">
+                <input
+                  type="text"
+                  required
+                  placeholder="نام رابط *"
+                  value={cntName}
+                  onChange={(e) => setCntName(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs bg-white border border-zinc-200 rounded-lg"
+                />
+                <input
+                  type="text"
+                  placeholder="سمت (مثلاً مدیر خرید)"
+                  value={cntJob}
+                  onChange={(e) => setCntJob(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs bg-white border border-zinc-200 rounded-lg"
+                />
+                <input
+                  type="tel"
+                  dir="ltr"
+                  placeholder="شماره تماس"
+                  value={cntPhone}
+                  onChange={(e) => setCntPhone(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs bg-white border border-zinc-200 rounded-lg font-mono text-left"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-bold cursor-pointer"
+                >
+                  افزودن مخاطب
+                </button>
+              </form>
+            </div>
+
+            {/* Activity & Follow-up Timeline */}
+            <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/70 space-y-3">
+              <div className="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
+                <MessageSquare className="w-4 h-4 text-orange-600" />
+                <span>تاریخچه تماس‌ها، جلسات و پیگیری‌ها ({activities.length})</span>
+              </div>
+              <div className="space-y-2 max-h-44 overflow-y-auto">
+                {activities.map((act) => (
+                  <div key={act.id} className="p-2.5 bg-white rounded-lg border border-zinc-200 text-xs space-y-1">
+                    <div className="flex items-center justify-between text-[10px] text-zinc-400">
+                      <span className="font-bold text-orange-600">{act.activity_type}</span>
+                      <span>ثبت‌کننده: {act.created_by_name}</span>
+                    </div>
+                    <p className="text-zinc-800">{act.summary}</p>
+                    {act.next_followup_date && (
+                      <div className="text-[10px] text-blue-600 font-mono">پیگیری بعدی: {act.next_followup_date}</div>
+                    )}
+                  </div>
+                ))}
+                {activities.length === 0 && (
+                  <p className="text-[11px] text-zinc-400">هنوز گزارشی ثبت نشده است.</p>
+                )}
+              </div>
+              <form onSubmit={handleAddActivity} className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-zinc-200/70">
+                <select
+                  value={actType}
+                  onChange={(e) => setActType(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs bg-white border border-zinc-200 rounded-lg"
+                >
+                  <option value="call">تماس تلفنی</option>
+                  <option value="meeting">جلسه حضوری/آنلاین</option>
+                  <option value="quote">ارسال پیش‌فاکتور</option>
+                  <option value="followup">پیگیری</option>
+                </select>
+                <input
+                  type="text"
+                  required
+                  placeholder="خلاصه مذاکره یا پیگیری *"
+                  value={actSummary}
+                  onChange={(e) => setActSummary(e.target.value)}
+                  className="sm:col-span-2 px-2.5 py-1.5 text-xs bg-white border border-zinc-200 rounded-lg"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold cursor-pointer"
+                >
+                  ثبت گزارش
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   )

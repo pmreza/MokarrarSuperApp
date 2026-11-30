@@ -10,7 +10,14 @@ from app.core.config import settings
 from app.core.db import engine
 from app.models import User
 from app.modules.bot.routes import send_bale_message
-from app.modules.sales.models import SalesCustomer, SalesDeal
+from app.modules.sales.models import (
+    SalesActivity,
+    SalesContact,
+    SalesContract,
+    SalesCustomer,
+    SalesDeal,
+)
+from app.modules.tasks.models import TaskRecord
 
 router = APIRouter(prefix="/sales", tags=["Sales & CRM"])
 
@@ -68,6 +75,44 @@ class DealUpdateRequest(BaseModel):
     owner_id: str | None = None
     owner_name: str | None = None
     location: str | None = None
+    notes: str | None = None
+
+
+class ContactCreateRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=255)
+    job_title: str = ""
+    phone: str = ""
+    email: str = ""
+    is_primary: bool = False
+
+
+class ActivityCreateRequest(BaseModel):
+    activity_type: str = Field(default="call")
+    summary: str = Field(min_length=2)
+    next_followup_date: str = ""
+
+
+class ContractCreateRequest(BaseModel):
+    contract_number: str = ""
+    title: str = Field(min_length=2, max_length=255)
+    customer_id: str = ""
+    customer_name: str = ""
+    deal_id: str = ""
+    amount: float = Field(default=0.0, ge=0)
+    status: str = Field(default="draft")
+    start_date: str = Field(default="۱۴۰۵/۰۴/۰۱")
+    end_date: str = Field(default="۱۴۰۶/۰۴/۰۱")
+    owner_id: str = ""
+    owner_name: str = ""
+    notes: str = ""
+
+
+class ContractUpdateRequest(BaseModel):
+    title: str | None = None
+    status: str | None = None
+    amount: float | None = Field(default=None, ge=0)
+    start_date: str | None = None
+    end_date: str | None = None
     notes: str | None = None
 
 
@@ -269,15 +314,31 @@ async def update_deal(deal_id: str, req: DealUpdateRequest, current_user: Curren
         deal.updated_at = datetime.now(UTC).isoformat()
         session.add(deal)
 
-        # If deal transitions to won, reflect order value on customer
-        if prev_stage != "won" and deal.stage == "won" and deal.customer_id:
-            cust = session.get(SalesCustomer, deal.customer_id)
-            if cust:
-                cust.total_orders_value = (cust.total_orders_value or 0.0) + (deal.amount or 0.0)
-                if cust.status == "lead":
-                    cust.status = "active"
-                cust.updated_at = datetime.now(UTC).isoformat()
-                session.add(cust)
+        # If deal transitions to won, reflect order value on customer and create fulfillment task
+        if prev_stage != "won" and deal.stage == "won":
+            if deal.customer_id:
+                cust = session.get(SalesCustomer, deal.customer_id)
+                if cust:
+                    cust.total_orders_value = (cust.total_orders_value or 0.0) + (deal.amount or 0.0)
+                    if cust.status == "lead":
+                        cust.status = "active"
+                    cust.updated_at = datetime.now(UTC).isoformat()
+                    session.add(cust)
+
+            # Auto-create delivery/fulfillment task in tasks module
+            fulfillment_task = TaskRecord(
+                id=f"task-{uuid.uuid4().hex[:6]}",
+                title=f"تحویل سفارش فروش: {deal.title}",
+                description=f"مشتری: {deal.customer_name or 'نامشخص'} | مبلغ: {deal.amount:,.0f} ریال",
+                state="todo",
+                priority="urgent",
+                assignee_name=deal.owner_name or current_user.full_name or current_user.email,
+                assignee_id=deal.owner_id or str(current_user.id),
+                location=deal.location or "central_office",
+                due_date=deal.expected_close_date or "۱۴۰۵/۰۴/۱۵",
+                created_at=datetime.now(UTC).isoformat(),
+            )
+            session.add(fulfillment_task)
 
         session.commit()
         session.refresh(deal)
@@ -296,12 +357,176 @@ async def delete_deal(deal_id: str, current_user: CurrentUser) -> dict[str, Any]
         return {"status": "deleted", "id": deal_id}
 
 
+# --------------------------------------------------------------------------
+# Customer Contacts (Multi-contact per B2B customer)
+# --------------------------------------------------------------------------
+@router.get("/customers/{customer_id}/contacts")
+async def list_customer_contacts(customer_id: str, current_user: CurrentUser) -> list[dict[str, Any]]:
+    _ensure_sales_access(current_user)
+    with Session(engine) as session:
+        rows = session.exec(select(SalesContact).where(SalesContact.customer_id == customer_id)).all()
+        return [r.to_dict() for r in rows]
+
+
+@router.post("/customers/{customer_id}/contacts", status_code=status.HTTP_201_CREATED)
+async def create_customer_contact(
+    customer_id: str, req: ContactCreateRequest, current_user: CurrentUser
+) -> dict[str, Any]:
+    _ensure_sales_access(current_user)
+    contact = SalesContact(
+        id=f"cnt-{uuid.uuid4().hex[:8]}",
+        customer_id=customer_id,
+        full_name=req.full_name.strip(),
+        job_title=req.job_title.strip(),
+        phone=req.phone.strip(),
+        email=req.email.strip(),
+        is_primary=req.is_primary,
+        created_at=datetime.now(UTC).isoformat(),
+    )
+    with Session(engine) as session:
+        session.add(contact)
+        session.commit()
+        session.refresh(contact)
+        return contact.to_dict()
+
+
+@router.delete("/contacts/{contact_id}")
+async def delete_contact(contact_id: str, current_user: CurrentUser) -> dict[str, Any]:
+    _ensure_sales_access(current_user)
+    with Session(engine) as session:
+        c = session.get(SalesContact, contact_id)
+        if not c:
+            raise HTTPException(status_code=404, detail="مخاطب یافت نشد.")
+        session.delete(c)
+        session.commit()
+        return {"status": "deleted", "id": contact_id}
+
+
+# --------------------------------------------------------------------------
+# Customer Activity / Follow-up Timeline
+# --------------------------------------------------------------------------
+@router.get("/customers/{customer_id}/activities")
+async def list_customer_activities(customer_id: str, current_user: CurrentUser) -> list[dict[str, Any]]:
+    _ensure_sales_access(current_user)
+    with Session(engine) as session:
+        rows = session.exec(select(SalesActivity).where(SalesActivity.customer_id == customer_id)).all()
+        items = [r.to_dict() for r in rows]
+        items.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+        return items
+
+
+@router.post("/customers/{customer_id}/activities", status_code=status.HTTP_201_CREATED)
+async def create_customer_activity(
+    customer_id: str, req: ActivityCreateRequest, current_user: CurrentUser
+) -> dict[str, Any]:
+    _ensure_sales_access(current_user)
+    act = SalesActivity(
+        id=f"act-{uuid.uuid4().hex[:8]}",
+        customer_id=customer_id,
+        activity_type=req.activity_type,
+        summary=req.summary.strip(),
+        next_followup_date=req.next_followup_date.strip(),
+        created_by_name=current_user.full_name or current_user.email,
+        created_at=datetime.now(UTC).isoformat(),
+    )
+    with Session(engine) as session:
+        session.add(act)
+        session.commit()
+        session.refresh(act)
+        return act.to_dict()
+
+
+# --------------------------------------------------------------------------
+# Sales Contracts & Proforma Management (مدیریت قراردادها)
+# --------------------------------------------------------------------------
+@router.get("/contracts")
+async def list_contracts(
+    current_user: CurrentUser,
+    status_filter: str | None = Query(None, alias="status"),
+) -> list[dict[str, Any]]:
+    _ensure_sales_access(current_user)
+    with Session(engine) as session:
+        rows = session.exec(select(SalesContract)).all()
+        items = [r.to_dict() for r in rows]
+        if status_filter and status_filter != "all":
+            items = [i for i in items if i.get("status") == status_filter]
+        items.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+        return items
+
+
+@router.post("/contracts", status_code=status.HTTP_201_CREATED)
+async def create_contract(req: ContractCreateRequest, current_user: CurrentUser) -> dict[str, Any]:
+    _ensure_sales_access(current_user)
+    now = datetime.now(UTC).isoformat()
+    cust_name = req.customer_name.strip()
+    with Session(engine) as session:
+        if req.customer_id and not cust_name:
+            c = session.get(SalesCustomer, req.customer_id)
+            if c:
+                cust_name = c.company or c.name
+
+        contract_num = req.contract_number.strip() or f"MOK-CON-{uuid.uuid4().hex[:5].upper()}"
+        contract = SalesContract(
+            id=f"con-{uuid.uuid4().hex[:8]}",
+            contract_number=contract_num,
+            title=req.title.strip(),
+            customer_id=req.customer_id,
+            customer_name=cust_name,
+            deal_id=req.deal_id,
+            amount=req.amount,
+            status=req.status,
+            start_date=req.start_date,
+            end_date=req.end_date,
+            owner_id=req.owner_id or str(current_user.id),
+            owner_name=req.owner_name or current_user.full_name or current_user.email,
+            notes=req.notes.strip(),
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(contract)
+        session.commit()
+        session.refresh(contract)
+        return contract.to_dict()
+
+
+@router.patch("/contracts/{contract_id}")
+async def update_contract(
+    contract_id: str, req: ContractUpdateRequest, current_user: CurrentUser
+) -> dict[str, Any]:
+    _ensure_sales_access(current_user)
+    with Session(engine) as session:
+        contract = session.get(SalesContract, contract_id)
+        if not contract:
+            raise HTTPException(status_code=404, detail="قرارداد مورد نظر یافت نشد.")
+        updates = {k: v for k, v in req.model_dump().items() if v is not None}
+        for k, v in updates.items():
+            setattr(contract, k, v)
+        contract.updated_at = datetime.now(UTC).isoformat()
+        session.add(contract)
+        session.commit()
+        session.refresh(contract)
+        return contract.to_dict()
+
+
+@router.delete("/contracts/{contract_id}")
+async def delete_contract(contract_id: str, current_user: CurrentUser) -> dict[str, Any]:
+    _ensure_sales_access(current_user)
+    with Session(engine) as session:
+        contract = session.get(SalesContract, contract_id)
+        if not contract:
+            raise HTTPException(status_code=404, detail="قرارداد مورد نظر یافت نشد.")
+        session.delete(contract)
+        session.commit()
+        return {"status": "deleted", "id": contract_id}
+
+
 @router.get("/stats/kpi")
 async def get_sales_kpis(current_user: CurrentUser) -> dict[str, Any]:
     _ensure_sales_access(current_user)
     with Session(engine) as session:
         customers = session.exec(select(SalesCustomer)).all()
         deals = session.exec(select(SalesDeal)).all()
+        contracts = session.exec(select(SalesContract)).all()
 
     total_customers = len(customers)
     active_leads = sum(1 for c in customers if c.status == "lead")
@@ -311,6 +536,7 @@ async def get_sales_kpis(current_user: CurrentUser) -> dict[str, Any]:
     open_pipeline_value = sum(d.amount for d in open_deals)
     won_value = sum(d.amount for d in won_deals)
     conversion_rate = round((len(won_deals) / len(deals)) * 100, 1) if deals else 0.0
+    active_contracts = [c for c in contracts if c.status in ("signed", "active")]
 
     return {
         "total_customers": total_customers,
@@ -321,4 +547,7 @@ async def get_sales_kpis(current_user: CurrentUser) -> dict[str, Any]:
         "won_deals_count": len(won_deals),
         "won_value": won_value,
         "conversion_rate": conversion_rate,
+        "total_contracts": len(contracts),
+        "active_contracts_count": len(active_contracts),
+        "active_contracts_value": sum(c.amount for c in active_contracts),
     }

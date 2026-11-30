@@ -240,6 +240,42 @@ export const api = {
       const res = await apiClient.get("/sales/stats/kpi")
       return res.data
     },
+    listContacts: async (customerId: string) => {
+      const res = await apiClient.get(`/sales/customers/${customerId}/contacts`)
+      return res.data
+    },
+    createContact: async (customerId: string, data: Record<string, any>) => {
+      const res = await apiClient.post(`/sales/customers/${customerId}/contacts`, data)
+      return res.data
+    },
+    deleteContact: async (contactId: string) => {
+      const res = await apiClient.delete(`/sales/contacts/${contactId}`)
+      return res.data
+    },
+    listActivities: async (customerId: string) => {
+      const res = await apiClient.get(`/sales/customers/${customerId}/activities`)
+      return res.data
+    },
+    createActivity: async (customerId: string, data: Record<string, any>) => {
+      const res = await apiClient.post(`/sales/customers/${customerId}/activities`, data)
+      return res.data
+    },
+    listContracts: async (status?: string) => {
+      const res = await apiClient.get("/sales/contracts", { params: status ? { status } : undefined })
+      return res.data
+    },
+    createContract: async (data: Record<string, any>) => {
+      const res = await apiClient.post("/sales/contracts", data)
+      return res.data
+    },
+    updateContract: async (id: string, updates: Record<string, any>) => {
+      const res = await apiClient.patch(`/sales/contracts/${id}`, updates)
+      return res.data
+    },
+    deleteContract: async (id: string) => {
+      const res = await apiClient.delete(`/sales/contracts/${id}`)
+      return res.data
+    },
   },
 
   // Dashboard Executive KPIs

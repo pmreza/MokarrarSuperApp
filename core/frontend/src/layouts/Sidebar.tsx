@@ -12,6 +12,7 @@ import {
   X,
   Gauge,
   Users2,
+  FileCheck2,
 } from "lucide-react"
 import { getFilteredNavigation, type NavigationItem } from "@/config/navigation.config"
 import { MokarrarLogo } from "@/components/ui/MokarrarLogo"
@@ -26,6 +27,7 @@ const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {
   LayoutDashboard,
   Kanban,
   Users2,
+  FileCheck2,
   ShoppingCart,
   Warehouse,
   FileSpreadsheet,

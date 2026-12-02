@@ -68,6 +68,7 @@ export const AppShell: React.FC = () => {
 
         {/* 4. Mobile Bottom Navigation Bar (Appears on screens < lg) */}
         <nav
+          aria-label="ناوبری سریع موبایل"
           className="fixed bottom-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md border-t border-zinc-200 z-30 flex items-center justify-around px-2 lg:hidden shadow-lg"
           dir="rtl"
         >
@@ -82,12 +83,13 @@ export const AppShell: React.FC = () => {
               <Link
                 key={tab.id}
                 to={tab.path}
-                className={`flex flex-col items-center justify-center flex-1 py-1 gap-1 transition-colors ${
+                aria-current={isActive ? "page" : undefined}
+                className={`flex flex-col items-center justify-center flex-1 min-h-11 py-1 gap-1 transition-colors ${
                   isActive ? "text-orange-600 font-bold" : "text-zinc-500 hover:text-zinc-900"
                 }`}
               >
                 <div className={`p-1 rounded-xl transition-all ${isActive ? "bg-orange-500/10 text-orange-600" : ""}`}>
-                  <Icon className="w-5 h-5" />
+                  <Icon className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <span className="text-[10px] leading-tight">{tab.title}</span>
               </Link>
@@ -96,11 +98,13 @@ export const AppShell: React.FC = () => {
 
           {/* Menu button to open full drawer */}
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center flex-1 py-1 gap-1 text-zinc-500 hover:text-zinc-900 cursor-pointer"
+            aria-label="باز کردن منوی کامل"
+            className="flex flex-col items-center justify-center flex-1 min-h-11 py-1 gap-1 text-zinc-500 hover:text-zinc-900 cursor-pointer"
           >
             <div className="p-1 rounded-xl">
-              <Menu className="w-5 h-5" />
+              <Menu className="w-5 h-5" aria-hidden="true" />
             </div>
             <span className="text-[10px] leading-tight">بیشتر</span>
           </button>

@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from "react"
 import { useLocation, useNavigate, Link } from "@tanstack/react-router"
-import { Search, Bell, LogOut, ChevronLeft, Plus, Settings, Menu } from "lucide-react"
+import { Search, Bell, LogOut, ChevronLeft, Plus } from "lucide-react"
 import { NAVIGATION_CONFIG } from "@/config/navigation.config"
 import { CommandPalette } from "@/components/ui/CommandPalette"
 import { RoleAvatar } from "@/components/ui/RoleAvatar"
 import useAuth from "@/hooks/useAuth"
+import { toast } from "sonner"
 
 interface HeaderProps {
   onOpenMobileMenu?: () => void
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
+export const Header: React.FC<HeaderProps> = () => {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
@@ -35,11 +36,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
 
   const pageTitle = currentNav?.title || "سامانه یکپارچه مکرر"
 
-  const handleLogout = () => {
-    localStorage.removeItem("access_token")
-    navigate({ to: "/login" })
-  }
-
   // Persian formatted date
   const todayPersian = new Intl.DateTimeFormat("fa-IR", {
     weekday: "long",
@@ -51,83 +47,90 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
   return (
     <>
       <header
-        className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-zinc-200 bg-white/95 px-3 sm:px-6 backdrop-blur-xs shadow-xs"
+        className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-zinc-200/90 bg-white/95 px-3 sm:px-6 backdrop-blur-md shadow-2xs"
         dir="rtl"
       >
         {/* Dynamic Title & Breadcrumbs */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-              <span className="font-bold text-zinc-900">مکرر</span>
-              <ChevronLeft className="w-3.5 h-3.5 text-zinc-400" />
-              <span className="text-zinc-600 font-medium truncate max-w-[120px] sm:max-w-none">{pageTitle}</span>
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+              <Link to="/" className="font-bold text-zinc-700 hover:text-orange-600 transition-colors">
+                مکرر بازآفرین
+              </Link>
+              <ChevronLeft className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
+              <span className="text-zinc-500 font-medium truncate">پنل عملیات</span>
             </div>
-            <h1 className="text-xs sm:text-sm font-bold text-zinc-900 tracking-tight mt-0.5 truncate max-w-[150px] sm:max-w-none">
+            <h1 className="text-sm sm:text-base font-extrabold text-zinc-900 tracking-tight truncate max-w-[160px] sm:max-w-none">
               {pageTitle}
             </h1>
           </div>
 
-          <span className="hidden lg:inline-flex bg-zinc-100 px-2.5 py-1 rounded text-zinc-600 font-mono text-xs">
+          <span className="hidden lg:inline-flex bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg text-zinc-600 font-mono text-xs shrink-0">
             {todayPersian}
           </span>
         </div>
 
         {/* Global Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-3">
-          {/* Global Search Input (Triggers Command Palette) */}
-          <div
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Global Search Trigger (Semantic Button for Command Palette) */}
+          <button
+            type="button"
             onClick={() => setIsPaletteOpen(true)}
-            className="relative hidden md:flex items-center w-64 cursor-pointer"
+            aria-label="جستجوی سریع با کلیدهای Ctrl+K"
+            className="hidden md:flex items-center justify-between w-64 px-3 py-1.5 text-xs bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-xl text-zinc-500 transition-colors cursor-pointer"
           >
-            <input
-              type="text"
-              readOnly
-              placeholder="جستجو با Ctrl+K..."
-              className="w-full pr-9 pl-12 py-1.5 text-xs bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg text-zinc-600 transition-all text-right cursor-pointer"
-            />
-            <Search className="w-4 h-4 text-zinc-400 absolute right-2.5 top-2 pointer-events-none" />
-            <span className="absolute left-2.5 top-1.5 px-1.5 py-0.5 rounded bg-zinc-200/70 text-zinc-600 text-[10px] font-mono">
-              Ctrl+K
+            <span className="flex items-center gap-2">
+              <Search className="w-4 h-4 text-zinc-400" aria-hidden="true" />
+              <span>جستجو در سامانه...</span>
             </span>
-          </div>
+            <kbd className="px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-600 text-[10px] font-mono">
+              Ctrl+K
+            </kbd>
+          </button>
 
           {/* Mobile Global Search Button */}
           <button
+            type="button"
             onClick={() => setIsPaletteOpen(true)}
-            className="md:hidden p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
+            className="md:hidden h-10 w-10 flex items-center justify-center rounded-xl text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
             title="جستجو"
-            aria-label="جستجو"
+            aria-label="جستجوی سریع"
           >
-            <Search className="w-4 h-4" />
+            <Search className="w-4 h-4" aria-hidden="true" />
           </button>
 
           {/* Notifications */}
           <button
-            className="relative p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
+            type="button"
+            onClick={() => toast.info("تمام اعلان‌های سیستم به‌روز هستند.")}
+            className="relative h-10 w-10 flex items-center justify-center rounded-xl text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
             title="اعلان‌ها"
+            aria-label="مشاهده اعلان‌ها"
           >
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-orange-500 ring-2 ring-white" />
+            <Bell className="w-4 h-4" aria-hidden="true" />
+            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-orange-500 ring-2 ring-white" aria-hidden="true" />
           </button>
 
           {/* Action Button: Mokarrar Orange */}
           <button
+            type="button"
             onClick={() => navigate({ to: "/tasks" })}
-            className="h-8 sm:h-9 px-2.5 sm:px-3.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm shadow-orange-500/20 transition-all active:scale-95"
+            className="h-9 sm:h-9 px-3 sm:px-3.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-orange-600/20 transition-all btn-pressable"
             title="ثبت تسک / خرید"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">ثبت تسک / خرید</span>
           </button>
 
-          <div className="h-4 w-px bg-zinc-200 mx-1 hidden sm:block" />
+          <div className="h-5 w-px bg-zinc-200 mx-0.5 hidden sm:block" aria-hidden="true" />
 
           {/* User Profile & Settings / Logout */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Link
               to="/settings"
-              className="flex items-center gap-2.5 hover:bg-zinc-50 p-1.5 rounded-xl transition-colors cursor-pointer group"
+              className="flex items-center gap-2.5 hover:bg-zinc-100/80 p-1.5 rounded-xl transition-colors cursor-pointer group"
               title="تنظیمات حساب کاربری"
+              aria-label="تنظیمات حساب کاربری"
             >
               <RoleAvatar
                 role={(user as any)?.role || (user?.is_superuser ? "admin" : "worker")}
@@ -146,11 +149,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
             </Link>
 
             <button
+              type="button"
               onClick={() => logout()}
-              className="p-1.5 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors mr-1 cursor-pointer"
+              className="h-10 w-10 flex items-center justify-center text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
               title="خروج از سامانه"
+              aria-label="خروج از سامانه"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </div>

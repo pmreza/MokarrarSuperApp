@@ -339,13 +339,31 @@
   animation: mokarrarShimmer 2s ease-in-out infinite;
 }
 
-/* Accessibility: WCAG prefers-reduced-motion */
+.skeleton-shimmer {
+  background: linear-gradient(90deg, var(--muted) 25%, color-mix(in oklch, var(--muted) 60%, white) 50%, var(--muted) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+
+/* Accessibility: WCAG prefers-reduced-motion & visible focus */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-slide-up,
   .animate-fade-in,
   .animate-scale-in,
   .animate-pulse-glow,
-  .animate-float-slow {
+  .animate-float-slow,
+  .mokarrar-logo-draw,
+  .mokarrar-logo-orbit,
+  .mokarrar-logo-pulse,
+  .mokarrar-shimmer-bar,
+  .skeleton-shimmer {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
